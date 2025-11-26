@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Get AC Deluxe</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+body{background:#111;color:#fff;text-align:center;font-family:Arial;margin:20px;}
+h1{font-size:40px;margin-bottom:5px;}
+#scoreBox{font-size:22px;margin-bottom:15px;}
+#grid{width:90vw;max-width:420px;margin:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+.tile{position:relative;width:100%;aspect-ratio:1/1;background:#222;border-radius:10px;overflow:hidden;transition:transform .15s;}
+.tile img{width:100%;height:100%;object-fit:cover;}
+.pop{animation:pop .2s;}
+@keyframes pop{0%{transform:scale(.8);}50%{transform:scale(1.1);}100%{transform:scale(1);}}
+
+/* AC glow */
+.glow{box-shadow:0 0 20px gold,0 0 40px orange,0 0 70px red;}
+
+/* Crown */
+.crown{
+position:absolute;
+top:-10%;
+left:50%;
+transform:translateX(-50%);
+width:70%;
+pointer-events:none;
+}
+</style>
+</head>
+
+<body>
+<h1>GET AC</h1>
+<div id="scoreBox">Score: 0</div>
+<div id="grid"></div>
+
+<script>
+// simple lightweight sounds
+const moveS = new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAABAAAAABAAgAZGF0YQAAAAA=");
+const mergeS = new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAABAAAAABAAgAZGF0YQAAAAA=");
+const winS   = new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAABAAAAABAAgAZGF0YQAAAAA=");
+
+const images={
+2:"img-2.jpg",
+4:"img-4.jpg",
+8:"img-8.jpg",
+16:"img-16.jpg",
+32:"img-32.jpg",
+64:"img-64.jpg",
+128:"img-128.jpg",
+256:"img-256.jpg",
+512:"img-512.jpg",
+1024:"img-1024.jpg",
+2048:"img-2048.jpg"
+};
+
+let score=0;
+let board=[
+[0,0,0,0],
+[0,0,0,0],
+[0,0,0,0],
+[0,0,0,0]
+];
+
+function start(){
+ addTile(); addTile();
+ render();
+}
+
+function addTile(){
+ let e=[];
+ for(let r=0;r<4;r++)for(let c=0;c<4;c++)if(board[r][c]==0)e.push([r,c]);
+ if(e.length==0)return;
+ let [r,c]=e[Math.floor(Math.random()*e.length)];
+ board[r][c]=2;
+}
+
+function render(){
+ const g=document.getElementById("grid");
+ g.innerHTML="";
+ for(let r=0;r<4;r++){
+  for(let c=0;c<4;c++){
+   let v=board[r][c];
+   let cell=document.createElement("div");
+   cell.className="tile";
+   if(v){
+     let img=document.createElement("img");
+     img.src=images[v];
+     cell.appendChild(img);
+     if(v===2048){
+       cell.classList.add("glow");
+       let crown=document.createElement("img");
+       crown.src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAwIiBoZWlnaHQ9IjE1MCIgdmlld0JveD0iMCAwIDIwMCAxNTAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHBhdGggZD0iTTIwMCAxMjBIMFYzMGw0MCA0MCAzMC0zMCAzMCAzMCAzMC0zMCAzMCAzMCA0MC00MHoiIGZpbGw9IiNGRUQ4MzIiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIyIi8+PC9zdmc+";
+       crown.className="crown";
+       cell.appendChild(crown);
+     }
+   }
+   g.appendChild(cell);
+  }
+ }
+ document.getElementById("scoreBox").innerText="Score: "+score;
+}
+
+function slide(row){
+ row=row.filter(v=>v);
+ for(let i=0;i<row.length-1;i++){
+  if(row[i]==row[i+1]){
+    row[i]*=2;
+    score+=row[i];
+    row[i+1]=0;
+    mergeS.play();
+  }
+ }
+ row=row.filter(v=>v);
+ while(row.length<4)row.push(0);
+ return row;
+}
+
+function moveLeft(){
+ let changed=false;
+ for(let r=0;r<4;r++){
+   let before=[...board[r]];
+   board[r]=slide(board[r]);
+   if(JSON.stringify(before)!=JSON.stringify(board[r])) changed=true;
+ }
+ if(changed){
+   moveS.play();
+   addTile();
+   render();
+   checkWin();
+ }
+}
+
+function moveRight(){
+ for(let r=0;r<4;r++) board[r].reverse();
+ moveLeft();
+ for(let r=0;r<4;r++) board[r].reverse();
+}
+
+function rotate(b){
+ let n=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+ for(let r=0;r<4;r++)
+  for(let c=0;c<4;c++)
+   n[c][3-r]=b[r][c];
+ return n;
+}
+
+function moveUp(){
+ board=rotate(rotate(rotate(board)));
+ moveLeft();
+ board=rotate(board);
+}
+
+function moveDown(){
+ board=rotate(board);
+ moveLeft();
+ board=rotate(rotate(rotate(board)));
+}
+
+function checkWin(){
+ if(board.some(row=>row.includes(2048))){
+   winS.play();
+ }
+}
+
+document.addEventListener("keydown",e=>{
+ if(e.key==="ArrowLeft")moveLeft();
+ if(e.key==="ArrowRight")moveRight();
+ if(e.key==="ArrowUp")moveUp();
+ if(e.key==="ArrowDown")moveDown();
+});
+
+let sx=0,sy=0;
+document.addEventListener("touchstart",e=>{
+ sx=e.touches[0].clientX;
+ sy=e.touches[0].clientY;
+});
+document.addEventListener("touchend",e=>{
+ let dx=e.changedTouches[0].clientX-sx;
+ let dy=e.changedTouches[0].clientY-sy;
+ if(Math.abs(dx)>Math.abs(dy)){
+   if(dx>30)moveRight(); else if(dx<-30)moveLeft();
+ } else {
+   if(dy>30)moveDown(); else if(dy<-30)moveUp();
+ }
+});
+
+start();
+</script>
+</body>
+</html>
